@@ -1,0 +1,547 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Invoice Decision Engine</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+:root{
+  --bg:#F6F7FB; --panel:#FFFFFF; --ink:#0B1220; --ink2:#334155; --mute:#64748B; --faint:#94A3B8; --line:#E6E9F2;
+  --brand:#4F46E5; --brand2:#7C3AED; --brandSoft:#EEF2FF;
+  --ok:#059669; --okSoft:#ECFDF5; --okInk:#065F46;
+  --warn:#D97706; --warnSoft:#FFFBEB; --warnInk:#92400E;
+  --bad:#DC2626; --badSoft:#FEF2F2; --badInk:#991B1B;
+  --r:16px; --shadow:0 1px 2px rgba(16,24,40,.04),0 8px 24px -12px rgba(16,24,40,.12);
+}
+*{box-sizing:border-box} html,body{margin:0;height:100%}
+body{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);font-size:14px;-webkit-font-smoothing:antialiased}
+button{font:inherit;cursor:pointer} .mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.app{display:grid;grid-template-columns:248px 1fr;min-height:100vh}
+
+/* ---------- sidebar ---------- */
+.side{background:#0B1220;color:#CBD5E1;padding:22px 16px;display:flex;flex-direction:column;gap:6px;position:sticky;top:0;height:100vh}
+.logo{display:flex;align-items:center;gap:10px;padding:4px 8px 22px}
+.logo .mark{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--brand),var(--brand2));display:grid;place-items:center;color:#fff;font-weight:800;box-shadow:0 6px 18px -6px #7C3AED}
+.logo b{color:#fff;font-size:15px;display:block} .logo small{color:#64748B;font-size:11.5px}
+.nav{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:#94A3B8;border:0;background:none;text-align:left;width:100%;transition:.2s}
+.nav:hover{background:#111A2E;color:#E2E8F0} .nav.on{background:linear-gradient(90deg,#1E1B4B,#111A2E);color:#fff;box-shadow:inset 2px 0 0 #818CF8}
+.nav svg{width:18px;height:18px;opacity:.9}
+.side .sp{flex:1}
+.mode{font-size:12px;padding:12px;border-radius:12px;background:#111A2E;border:1px solid #1E293B}
+.mode .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#22C55E;margin-right:6px;box-shadow:0 0 0 0 #22C55E;animation:ping 2s infinite}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgba(34,197,94,.6)}70%{box-shadow:0 0 0 8px rgba(34,197,94,0)}100%{box-shadow:0 0 0 0 rgba(34,197,94,0)}}
+
+/* ---------- main ---------- */
+main{padding:26px 32px 60px;min-width:0}
+.grid>*,.dgrid>*,.split>*{min-width:0}
+.top{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:22px}
+.top h1{font-size:24px;margin:0;letter-spacing:-.02em} .top p{margin:4px 0 0;color:var(--mute)}
+.btn{border:1px solid var(--line);background:#fff;padding:10px 16px;border-radius:12px;font-weight:600;color:var(--ink);transition:.18s;display:inline-flex;align-items:center;gap:8px}
+.btn:hover{transform:translateY(-1px);box-shadow:var(--shadow)}
+.btn.pri{background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;border:0;box-shadow:0 8px 20px -8px #6D28D9}
+.btn.pri:disabled{opacity:.5;transform:none;cursor:not-allowed}
+.btn.ghost{background:transparent}
+.view{display:none;animation:fade .35s ease} .view.on{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.card h3{margin:0;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);font-weight:700}
+.hd{display:flex;justify-content:space-between;align-items:center;padding:16px 18px;border-bottom:1px solid var(--line)}
+.bd{padding:18px}
+
+/* ---------- process layout ---------- */
+.grid{display:grid;grid-template-columns:400px 1fr;gap:20px;align-items:start}
+.drop{display:block;border:2px dashed #C7CDE0;border-radius:14px;padding:26px 16px;text-align:center;transition:.2s;background:linear-gradient(180deg,#FBFCFF,#F7F8FD);cursor:pointer;position:relative;overflow:hidden}
+.drop:hover,.drop.over{border-color:var(--brand);background:var(--brandSoft);transform:scale(1.01)}
+.drop .ic{width:46px;height:46px;border-radius:12px;margin:0 auto 10px;background:#fff;display:grid;place-items:center;box-shadow:var(--shadow);transition:.3s}
+.drop.over .ic{transform:translateY(-4px) rotate(-6deg)}
+.drop b{display:block;font-size:14px} .drop span{color:var(--mute);font-size:12.5px}
+.samples{display:flex;flex-direction:column;gap:8px;max-height:520px;overflow:auto;padding-right:4px;margin-top:14px}
+.sample{display:flex;gap:12px;align-items:center;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;transition:.18s;cursor:pointer;text-align:left;width:100%}
+.sample:hover{border-color:#C7D2FE;transform:translateX(3px);box-shadow:var(--shadow)}
+.sample.on{border-color:var(--brand);background:var(--brandSoft)}
+.sample .num{width:30px;height:30px;border-radius:9px;background:#F1F5F9;display:grid;place-items:center;font-weight:700;color:var(--ink2);font-size:12px;flex:none}
+.sample .t{font-weight:600;font-size:13.5px} .sample .d{color:var(--mute);font-size:12px;margin-top:1px}
+.sample .ex{margin-left:auto}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700;letter-spacing:.01em;white-space:nowrap}
+.pill.APPROVE,.pill.pass{background:var(--okSoft);color:var(--okInk)} .pill.HOLD,.pill.warn{background:var(--warnSoft);color:var(--warnInk)}
+.pill.REJECT,.pill.fail{background:var(--badSoft);color:var(--badInk)} .pill.NOTE,.pill.info{background:var(--brandSoft);color:#3730A3}
+.pill.mute{background:#F1F5F9;color:var(--mute)}
+
+/* ---------- live run ---------- */
+.empty{padding:60px 20px;text-align:center;color:var(--mute)}
+.empty .art{width:120px;height:120px;margin:0 auto 14px;border-radius:30px;background:radial-gradient(circle at 30% 30%,#E0E7FF,#F5F3FF);display:grid;place-items:center;animation:float 4s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-8px)}}
+.runhead{display:flex;align-items:center;gap:12px}
+.runhead .fn{font-weight:700} .timer{margin-left:auto;color:var(--mute);font-variant-numeric:tabular-nums}
+.split{display:grid;grid-template-columns:1fr 1.15fr;gap:18px}
+.pdf{border:1px solid var(--line);border-radius:12px;overflow:auto;background:#EEF1F7;max-height:720px;position:relative;padding:12px}
+.pdf img{width:100%;display:block;border-radius:6px;box-shadow:0 4px 18px -6px rgba(15,23,42,.25);background:#fff;opacity:0;transition:opacity .4s}
+.pdf img.ok{opacity:1}
+.cap{font-size:11.5px;color:var(--mute);margin:8px 2px 0;display:flex;justify-content:space-between}
+.pdfwrap{position:sticky;top:16px;align-self:start}
+.scan{position:absolute;left:0;right:0;height:80px;top:-80px;background:linear-gradient(180deg,rgba(99,102,241,0),rgba(99,102,241,.18),rgba(99,102,241,0));pointer-events:none;display:none}
+.scan.on{display:block;animation:scan 1.6s linear infinite}
+@keyframes scan{to{top:100%}}
+
+.steps{position:relative;padding-left:4px}
+.step{position:relative;padding:0 0 18px 46px;opacity:.45;transition:opacity .35s}
+.step.active,.step.done{opacity:1}
+.step:before{content:"";position:absolute;left:15px;top:34px;bottom:0;width:2px;background:var(--line)}
+.step:last-child:before{display:none}
+.step .bar{position:absolute;left:15px;top:34px;width:2px;height:0;background:linear-gradient(var(--brand),var(--brand2));transition:height .6s ease}
+.step.done .bar{height:calc(100% - 34px)}
+.step .node{position:absolute;left:0;top:0;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#fff;border:2px solid var(--line);font-weight:700;color:var(--faint);font-size:12px;transition:.3s}
+.step.active .node{border-color:var(--brand);color:var(--brand);box-shadow:0 0 0 6px rgba(79,70,229,.12)}
+.step.active .node:after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid transparent;border-top-color:var(--brand);animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.step.pass .node{background:var(--ok);border-color:var(--ok);color:#fff;animation:pop .35s}
+.step.warn .node{background:var(--warn);border-color:var(--warn);color:#fff;animation:pop .35s}
+.step.fail .node{background:var(--bad);border-color:var(--bad);color:#fff;animation:pop .35s}
+@keyframes pop{0%{transform:scale(.6)}70%{transform:scale(1.15)}100%{transform:scale(1)}}
+.step .row{display:flex;align-items:center;gap:10px;min-height:32px}
+.step .nm{font-weight:700} .step .ms{margin-left:auto;color:var(--faint);font-size:12px;font-variant-numeric:tabular-nums}
+.step .sum{color:var(--ink2);font-size:13px;margin-top:2px}
+.step .det{margin-top:10px;overflow:hidden;animation:fade .4s}
+.shimmer{height:10px;border-radius:6px;background:linear-gradient(90deg,#EEF1F7 25%,#E2E7F2 50%,#EEF1F7 75%);background-size:200% 100%;animation:sh 1.2s infinite;margin-top:8px;width:70%}
+@keyframes sh{to{background-position:-200% 0}}
+
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.f{border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#FCFDFF;opacity:0;transform:translateY(6px);animation:in .4s forwards}
+@keyframes in{to{opacity:1;transform:none}}
+.f .k{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+.f .v{font-weight:600;margin-top:2px;min-height:18px;word-break:break-word}
+.f .v.miss{color:var(--bad);font-weight:600}
+.conf{height:4px;background:#EEF1F7;border-radius:4px;margin-top:6px;overflow:hidden}
+.conf i{display:block;height:100%;width:0;border-radius:4px;transition:width .9s cubic-bezier(.2,.8,.2,1)}
+.checks{display:flex;flex-direction:column;gap:6px}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:13px;opacity:0;animation:in .35s forwards}
+.chk .ico{width:20px;height:20px;border-radius:6px;display:grid;place-items:center;color:#fff;font-size:11px;flex:none;font-weight:800}
+.chk .ico.pass{background:var(--ok)} .chk .ico.warn{background:var(--warn)} .chk .ico.fail{background:var(--bad)}
+.chk small{display:block;color:var(--mute)}
+.match{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mbox{border:1px solid var(--line);border-radius:12px;padding:12px}
+.mbox .k{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+.mbox .v{font-weight:700;margin:3px 0}
+.meter{height:8px;border-radius:6px;background:#EEF1F7;overflow:hidden;margin-top:8px;display:flex}
+.meter i{display:block;height:100%;width:0;transition:width 1s cubic-bezier(.2,.8,.2,1)}
+.pre{background:#0B1220;color:#CBD5E1;border-radius:10px;padding:12px;font-size:11.5px;max-height:160px;overflow:auto;white-space:pre-wrap;margin:0}
+
+/* ---------- decision ---------- */
+.dec{position:relative;border-radius:18px;padding:22px 24px;margin-top:18px;overflow:hidden;border:1px solid;animation:rise .5s cubic-bezier(.2,.8,.2,1)}
+@keyframes rise{from{opacity:0;transform:translateY(18px) scale(.98)}to{opacity:1;transform:none}}
+.dec.APPROVE{background:linear-gradient(135deg,#ECFDF5,#F0FDF9);border-color:#A7F3D0}
+.dec.HOLD{background:linear-gradient(135deg,#FFFBEB,#FFF7ED);border-color:#FDE68A}
+.dec.REJECT{background:linear-gradient(135deg,#FEF2F2,#FFF1F2);border-color:#FECACA}
+.dechead{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+.stamp{flex:none;margin:4px 6px 0 0;border:4px solid;border-radius:12px;padding:5px 14px;font-weight:900;font-size:20px;letter-spacing:.12em;transform:rotate(-10deg);opacity:0;animation:stamp .55s .15s cubic-bezier(.2,1.4,.4,1) forwards}
+.dec.APPROVE .stamp{color:var(--ok);border-color:var(--ok)} .dec.HOLD .stamp{color:var(--warn);border-color:var(--warn)} .dec.REJECT .stamp{color:var(--bad);border-color:var(--bad)}
+@keyframes stamp{0%{opacity:0;transform:rotate(-10deg) scale(2.4)}100%{opacity:.9;transform:rotate(-10deg) scale(1)}}
+.dec .lbl{font-size:12px;text-transform:uppercase;letter-spacing:.08em;font-weight:700;color:var(--mute)}
+.dec .big{font-size:30px;font-weight:800;letter-spacing:-.02em;margin:2px 0 14px}
+.facts{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.facts .k{font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)} .facts .v{font-weight:700;font-size:15px;margin-top:3px}
+.next{margin-top:16px;background:rgba(255,255,255,.75);border:1px solid rgba(15,23,42,.06);border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:flex-start}
+.reasons{margin-top:14px;display:flex;flex-direction:column;gap:8px}
+.reason{display:flex;gap:10px;align-items:flex-start;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;opacity:0;animation:in .35s forwards}
+.note{margin-top:14px}
+.note pre{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;white-space:pre-wrap;font-size:12.5px;margin:8px 0 0}
+.confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.confetti i{position:absolute;width:8px;height:12px;top:-14px;border-radius:2px;animation:fall 1.6s ease-out forwards}
+@keyframes fall{to{transform:translateY(340px) rotate(540deg);opacity:0}}
+
+/* ---------- queue (demo) ---------- */
+.queue{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.q{padding:6px 10px;border-radius:10px;background:#fff;border:1px solid var(--line);font-size:12px;font-weight:600;color:var(--mute);transition:.3s}
+.q.run{border-color:var(--brand);color:var(--brand);box-shadow:0 0 0 4px rgba(79,70,229,.1)}
+.q.APPROVE{background:var(--okSoft);color:var(--okInk);border-color:#A7F3D0}
+.q.HOLD{background:var(--warnSoft);color:var(--warnInk);border-color:#FDE68A}
+.q.REJECT{background:var(--badSoft);color:var(--badInk);border-color:#FECACA}
+
+/* ---------- dashboard ---------- */
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:16px;margin-bottom:20px}
+.kpi{padding:18px;position:relative;overflow:hidden}
+.kpi .k{color:var(--mute);font-size:12px;font-weight:600}
+.kpi .v{font-size:28px;font-weight:800;letter-spacing:-.02em;margin-top:6px;font-variant-numeric:tabular-nums}
+.kpi .s{color:var(--faint);font-size:12px;margin-top:2px}
+.kpi:after{content:"";position:absolute;right:-30px;top:-30px;width:90px;height:90px;border-radius:50%;opacity:.12}
+.kpi.k1:after{background:var(--brand)} .kpi.k2:after{background:var(--ok)} .kpi.k3:after{background:var(--warn)} .kpi.k4:after{background:var(--bad)} .kpi.k5:after{background:var(--brand2)}
+.dgrid{display:grid;grid-template-columns:340px 1fr;gap:20px}
+.donut{display:flex;align-items:center;gap:22px}
+.donut circle{transition:stroke-dasharray 1s cubic-bezier(.2,.8,.2,1)}
+.legend div{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:13px}
+.legend i{width:10px;height:10px;border-radius:3px}
+.tools{display:flex;gap:8px;align-items:center}
+.seg{display:flex;background:#F1F5F9;border-radius:10px;padding:3px}
+.seg button{border:0;background:none;padding:6px 12px;border-radius:8px;font-weight:600;font-size:12.5px;color:var(--mute)}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.search{border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:inherit;width:220px;outline:none;transition:.2s}
+.search:focus{border-color:var(--brand);box-shadow:0 0 0 4px rgba(79,70,229,.1)}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);font-weight:700;padding:10px 14px;border-bottom:1px solid var(--line);background:#FAFBFD}
+td{padding:12px 14px;border-bottom:1px solid #F1F3F8;font-size:13px}
+td.mono{white-space:nowrap}
+tbody tr{transition:background .15s;cursor:pointer;animation:in .3s forwards;opacity:0}
+tbody tr:hover{background:#F8F9FF}
+.reasoncell{color:var(--ink2);max-width:420px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ---------- drawer & toast ---------- */
+.scrim{position:fixed;inset:0;background:rgba(11,18,32,.35);backdrop-filter:blur(2px);opacity:0;pointer-events:none;transition:.25s;z-index:20}
+.scrim.on{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;height:100vh;width:min(760px,95vw);background:var(--bg);z-index:21;transform:translateX(100%);transition:transform .35s cubic-bezier(.2,.8,.2,1);overflow:auto;visibility:hidden}
+.drawer.on{transform:none;visibility:visible;box-shadow:-20px 0 40px -20px rgba(0,0,0,.25)}
+.drawer .in{padding:22px}
+.toast{position:fixed;bottom:22px;left:50%;transform:translate(-50%,30px);background:#0B1220;color:#fff;padding:12px 18px;border-radius:12px;opacity:0;transition:.3s;z-index:30;font-weight:500}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.poBar{height:8px;background:#EEF1F7;border-radius:6px;overflow:hidden;width:180px}
+.poBar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--brand),var(--brand2));transition:width 1s}
+.policy{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.pol{padding:16px;display:flex;gap:12px;align-items:flex-start}
+.pol .ic{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-weight:800;flex:none}
+@media(max-width:1200px){.grid,.split,.dgrid{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}.facts{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="logo"><div class="mark">₹</div><div><b>Invoice Decision</b><small>AP automation engine</small></div></div>
+    <button class="nav on" data-v="process"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h10l6 6v10H4z"/><path d="M14 4v6h6"/></svg>Process invoice</button>
+    <button class="nav" data-v="dash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Dashboard</button>
+    <button class="nav" data-v="data"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Vendors &amp; POs</button>
+    <button class="nav" data-v="policy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l8 4v6c0 5-3.5 9-8 10-4.5-1-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg>Decision policy</button>
+    <div class="sp"></div>
+    <div class="mode"><span class="dot"></span><b id="modeTxt" style="color:#E2E8F0">Engine online</b><div id="modeSub" style="color:#64748B;margin-top:4px"></div></div>
+  </aside>
+
+  <main>
+    <!-- ================= PROCESS ================= -->
+    <section class="view on" id="v-process">
+      <div class="top">
+        <div><h1>Process an invoice</h1><p>Drop a PDF and watch it go from document to a reasoned decision, stage by stage.</p></div>
+        <div style="display:flex;gap:10px"><button class="btn ghost" id="resetBtn">Reset history</button><button class="btn pri" id="demoBtn">▶ Run full demo</button></div>
+      </div>
+      <div class="grid">
+        <div class="card">
+          <div class="hd"><h3>Input</h3><span class="pill mute" id="sampleCount"></span></div>
+          <div class="bd">
+            <label class="drop" id="drop">
+              <input type="file" id="file" accept="application/pdf" hidden />
+              <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#4F46E5" stroke-width="2"><path d="M12 16V4M6 10l6-6 6 6"/><path d="M4 20h16"/></svg></div>
+              <b>Drop invoice PDF here</b><span>or click to browse · text or scanned</span>
+            </label>
+            <div style="margin-top:16px;font-size:12px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.08em">Test scenarios</div>
+            <div class="samples" id="samples"></div>
+          </div>
+        </div>
+        <div>
+          <div id="queue" class="queue" style="display:none"></div>
+          <div class="card" id="live">
+            <div class="empty"><div class="art"><svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="#6366F1" stroke-width="1.5"><path d="M4 4h10l6 6v10H4z"/><path d="M14 4v6h6M8 14h8M8 17h5"/></svg></div>
+              <div style="font-weight:700;color:var(--ink);font-size:16px">No invoice running</div>
+              <div style="margin-top:6px">Pick a scenario on the left or drop your own PDF.<br/>Suggested order: 01 → 05, then any.</div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= DASHBOARD ================= -->
+    <section class="view" id="v-dash">
+      <div class="top"><div><h1>Dashboard</h1><p>Every invoice processed, with its decision and full audit trail.</p></div>
+        <button class="btn" id="refreshBtn">↻ Refresh</button></div>
+      <div class="kpis" id="kpis"></div>
+      <div class="dgrid">
+        <div class="card"><div class="hd"><h3>Decision mix</h3></div><div class="bd" id="donut"></div></div>
+        <div class="card">
+          <div class="hd"><h3>Invoice history</h3>
+            <div class="tools"><div class="seg" id="seg"><button class="on" data-f="ALL">All</button><button data-f="APPROVE">Approved</button><button data-f="HOLD">On hold</button><button data-f="REJECT">Rejected</button></div>
+            <input class="search" id="q" placeholder="Search vendor or invoice…" /></div></div>
+          <div style="overflow:auto"><table><thead><tr><th>#</th><th>Vendor</th><th>Invoice</th><th>PO</th><th style="text-align:right">Total</th><th>Decision</th><th>Main reason</th></tr></thead><tbody id="rows"></tbody></table></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= DATA ================= -->
+    <section class="view" id="v-data">
+      <div class="top"><div><h1>Vendors &amp; purchase orders</h1><p>Reference data the engine checks against. PO balances update as invoices are approved.</p></div></div>
+      <div class="card" style="margin-bottom:20px"><div class="hd"><h3>Purchase orders · live balance</h3></div><div style="overflow:auto"><table><thead><tr><th>PO</th><th>Vendor</th><th style="text-align:right">Amount (pre-tax)</th><th style="text-align:right">Used</th><th style="text-align:right">Remaining</th><th>Utilisation</th><th>Status</th></tr></thead><tbody id="poRows"></tbody></table></div></div>
+      <div class="card"><div class="hd"><h3>Vendor master</h3></div><div style="overflow:auto"><table><thead><tr><th>ID</th><th>Name</th><th>GSTIN</th><th>Status</th></tr></thead><tbody id="vRows"></tbody></table></div></div>
+    </section>
+
+    <!-- ================= POLICY ================= -->
+    <section class="view" id="v-policy">
+      <div class="top"><div><h1>Decision policy</h1><p>AI only reads the invoice. These deterministic rules make every money decision, so results are consistent and explainable.</p></div></div>
+      <div class="policy" id="policy"></div>
+    </section>
+  </main>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<div class="drawer" id="drawer"><div class="in" id="drawerIn"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let META = {stages: []}, SAMPLES = [], RUNNING = false, RUNS = [], FILTER = "ALL";
+const LABEL = {APPROVE: "Approved", HOLD: "On hold", REJECT: "Rejected"};
+const STAMP = {APPROVE: "APPROVED", HOLD: "ON HOLD", REJECT: "REJECTED"};
+const LVL = {REJECT: ["fail", "Blocker"], HOLD: ["warn", "Needs review"], NOTE: ["info", "Note"]};
+const ICON = {pass: "✓", warn: "!", fail: "✕"};
+
+function inr(x) {
+  if (x === null || x === undefined || x === "" || isNaN(+x)) return "—";
+  return "₹" + (+x).toLocaleString("en-IN", {maximumFractionDigits: 2});
+}
+function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("on"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("on"), 2600); }
+function countUp(el, to, fmt = v => Math.round(v)) {
+  const t0 = performance.now(), d = 900;
+  const f = now => { const p = Math.min(1, (now - t0) / d), e = 1 - Math.pow(1 - p, 3); el.textContent = fmt(to * e); if (p < 1) requestAnimationFrame(f); };
+  requestAnimationFrame(f);
+}
+
+/* ---------------- navigation ---------------- */
+function go(v) {
+  $$(".nav").forEach(n => n.classList.toggle("on", n.dataset.v === v));
+  $$(".view").forEach(s => s.classList.toggle("on", s.id === "v-" + v));
+  if (v === "dash") loadDash(); if (v === "data") loadData(); if (v === "policy") renderPolicy();
+  location.hash = v;
+}
+$$(".nav").forEach(n => n.onclick = () => go(n.dataset.v));
+
+/* ---------------- init ---------------- */
+async function init() {
+  META = await (await fetch("/api/meta")).json();
+  SAMPLES = await (await fetch("/api/samples")).json();
+  $("#modeSub").textContent = META.llm ? "LLM extraction + rule cross-check" : "Rule-based extraction · OCR ready";
+  $("#sampleCount").textContent = SAMPLES.length + " scenarios";
+  $("#samples").innerHTML = SAMPLES.map((s, i) => `
+    <button class="sample" data-n="${esc(s.name)}" style="animation:in .35s ${i * 40}ms forwards;opacity:0">
+      <div class="num">${s.name.slice(0, 2)}</div>
+      <div><div class="t">${esc(s.title)}</div><div class="d">${esc(s.desc)}</div></div>
+      <span class="ex pill ${s.expected}">${LABEL[s.expected] || ""}</span></button>`).join("");
+  $$(".sample").forEach(b => b.onclick = () => { if (!RUNNING) startRun({sample: b.dataset.n}); });
+  const h = location.hash.slice(1); if (["dash", "data", "policy"].includes(h)) go(h);
+}
+
+/* ---------------- upload ---------------- */
+const drop = $("#drop"), fileIn = $("#file");
+drop.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("over"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+drop.addEventListener("drop", e => { e.preventDefault(); drop.classList.remove("over"); const f = e.dataTransfer.files[0]; if (f) startRun({file: f}); });
+fileIn.onchange = () => { if (fileIn.files[0]) startRun({file: fileIn.files[0]}); fileIn.value = ""; };
+
+/* ---------------- live run ---------------- */
+function liveShell(name, src) {
+  $("#live").innerHTML = `
+    <div class="hd"><div class="runhead"><span class="pill info" id="runState">Processing</span><span class="fn">${esc(name)}</span></div><span class="timer mono" id="timer">0.0 s</span></div>
+    <div class="bd"><div class="split">
+      <div class="pdfwrap"><div class="pdf"><img id="pv" alt="Invoice preview" /><div class="scan on" id="scan"></div></div><div class="cap"><span>Source document</span><span id="pvState">rendering…</span></div></div>
+      <div class="steps" id="steps">${META.stages.map((s, i) => `
+        <div class="step" id="st${i}"><div class="bar"></div><div class="node">${i + 1}</div>
+          <div class="row"><span class="nm">${esc(s)}</span><span class="ms" id="ms${i}"></span></div>
+          <div class="sum" id="sum${i}">Waiting</div><div id="det${i}"></div></div>`).join("")}
+      </div></div><div id="result"></div></div>`;
+  const img = $("#pv");
+  img.onload = () => { img.classList.add("ok"); $("#pvState").textContent = "page 1"; };
+  if (src.sample) img.src = "/api/preview?sample=" + encodeURIComponent(src.sample);
+  else { const fd = new FormData(); fd.append("file", src.file);
+    fetch("/api/preview", {method: "POST", body: fd}).then(r => r.ok ? r.blob() : Promise.reject()).then(b => img.src = URL.createObjectURL(b)).catch(() => $("#pvState").textContent = "preview unavailable"); }
+}
+
+function stageDetail(s) {
+  const d = s.detail;
+  switch (s.name) {
+    case "Ingest": return `<div class="mono" style="font-size:12px;color:var(--mute)">sha256 ${esc(d.sha256 || "")}</div>`;
+    case "Read text": return `<span class="pill ${d.method === "ocr-tesseract" ? "warn" : "info"}">${d.method === "ocr-tesseract" ? "OCR · scanned image" : "Native PDF text"}</span><pre class="pre mono" style="margin-top:8px">${esc((d.text || "").slice(0, 900))}</pre>`;
+    case "Extract fields": {
+      const F = d.fields || {}, C = d.confidence || {};
+      const keys = [["vendor_name", "Vendor"], ["vendor_gstin", "GSTIN"], ["invoice_number", "Invoice no."], ["invoice_date", "Date"], ["po_number", "PO ref"], ["subtotal", "Subtotal"], ["tax", "GST"], ["total", "Total"]];
+      return `<div class="fields">${keys.map(([k, l], i) => {
+        const v = F[k], c = C[k] || 0, money = ["subtotal", "tax", "total"].includes(k);
+        const col = c >= .8 ? "var(--ok)" : c >= .5 ? "var(--warn)" : "var(--bad)";
+        return `<div class="f" style="animation-delay:${i * 70}ms"><div class="k">${l}</div>
+          <div class="v ${v == null ? "miss" : ""}" data-type="${v == null ? "" : esc(money ? inr(v) : v)}">${v == null ? "Missing" : ""}</div>
+          <div class="conf"><i data-w="${Math.round(c * 100)}" style="background:${col}"></i></div></div>`; }).join("")}</div>
+        <div style="font-size:12px;color:var(--mute);margin-top:8px">Extractor: ${esc(d.extractor)}${d.cross_check ? " · " + esc(typeof d.cross_check === "string" ? d.cross_check : d.cross_check.join("; ")) : ""}</div>`;
+    }
+    case "Validate": return `<div class="checks">${d.map((c, i) => `<div class="chk" style="animation-delay:${i * 90}ms"><span class="ico ${c.status}">${ICON[c.status]}</span><div><b style="font-weight:600">${esc(c.check)}</b><small>${esc(c.detail)}</small></div></div>`).join("")}</div>`;
+    case "Match vendor & PO": {
+      const v = d.vendor || {}, po = d.po, rem = d.remaining_before, amt = po ? +po.amount : 0;
+      const used = po ? Math.max(0, amt - (rem ?? amt)) : 0;
+      const dup = (d.duplicates || []).length ? `<div class="reason" style="margin-top:8px;animation-delay:.1s"><span class="pill fail">Duplicate</span><div>Matches invoice <b>${esc(d.duplicates[0].invoice_number)}</b> (run #${d.duplicates[0].id})</div></div>` : "";
+      return `<div class="match">
+        <div class="mbox"><div class="k">Vendor</div><div class="v">${esc(v.name || "Not in vendor master")}</div>
+          <div style="font-size:12px;color:var(--mute)">${esc(d.vendor_method || "")}</div>
+          <div style="margin-top:6px">${v.name ? `<span class="pill ${String(v.approved).toLowerCase() === "yes" ? "pass" : "fail"}">${String(v.approved).toLowerCase() === "yes" ? "Approved vendor" : "Not approved"}</span>` : `<span class="pill fail">Unknown</span>`}</div></div>
+        <div class="mbox"><div class="k">Purchase order</div><div class="v">${esc(po ? po.po_number : "No match")}</div>
+          <div style="font-size:12px;color:var(--mute)">${esc(d.po_method || "")}</div>
+          ${po ? `<div class="meter"><i data-w="${amt ? Math.min(100, used / amt * 100) : 0}" style="background:#A5B4FC"></i></div>
+          <div style="font-size:12px;color:var(--mute);margin-top:4px">${inr(rem)} of ${inr(amt)} remaining</div>` : ""}</div></div>${dup}`;
+    }
+    default: return "";
+  }
+}
+
+function animateDetail(root) {
+  root.querySelectorAll("[data-w]").forEach(el => setTimeout(() => el.style.width = el.dataset.w + "%", 80));
+  root.querySelectorAll("[data-type]").forEach((el, i) => {
+    const t = el.dataset.type; if (!t) return; let k = 0;
+    setTimeout(() => { const iv = setInterval(() => { el.textContent = t.slice(0, ++k); if (k >= t.length) clearInterval(iv); }, 18); }, i * 70);
+  });
+}
+
+function decisionHTML(res, compact) {
+  const F = res.fields || {}, M = res.match || {}, po = (M.po || {}).po_number;
+  const facts = [["Vendor", (M.vendor || {}).name || F.vendor_name || "Unknown"], ["Invoice no.", F.invoice_number || "Missing"], ["Purchase order", po || "None"], ["Invoice total", inr(F.total)], ["Payable now", inr(res.payable || 0)]];
+  return `<div class="dec ${res.decision}">${res.decision === "APPROVE" && !compact ? `<div class="confetti">${Array.from({length: 28}, (_, i) => `<i style="left:${Math.random() * 100}%;background:${["#10B981", "#6366F1", "#F59E0B", "#EC4899"][i % 4]};animation-delay:${Math.random() * .4}s"></i>`).join("")}</div>` : ""}
+    <div class="dechead"><div><div class="lbl">Decision</div><div class="big">${LABEL[res.decision]}</div></div><div class="stamp">${STAMP[res.decision]}</div></div>
+    <div class="facts">${facts.map(([k, v]) => `<div><div class="k">${k}</div><div class="v">${esc(v)}</div></div>`).join("")}</div>
+    <div class="next"><span class="pill info">Next</span><div>${esc(res.next_action)}</div></div>
+    <div class="reasons">${(res.reasons || []).map(([l, r], i) => `<div class="reason" style="animation-delay:${.25 + i * .12}s"><span class="pill ${LVL[l][0]}">${LVL[l][1]}</span><div>${esc(r)}</div></div>`).join("")}</div>
+    ${res.vendor_note ? `<div class="note"><div style="display:flex;justify-content:space-between;align-items:center"><b>Draft message to vendor</b><button class="btn" style="padding:6px 12px;font-size:12px" onclick="navigator.clipboard.writeText(this.closest('.note').querySelector('pre').innerText);toast('Copied to clipboard')">Copy</button></div><pre>${esc(res.vendor_note)}</pre><div style="font-size:12px;color:var(--mute);margin-top:6px">A person reviews and sends this. The engine never sends or pays anything by itself.</div></div>` : ""}
+  </div>`;
+}
+
+async function startRun({sample, file}, delay = 450) {
+  if (RUNNING) return; RUNNING = true; $("#demoBtn").disabled = true;
+  $$(".sample").forEach(b => b.classList.toggle("on", b.dataset.n === sample));
+  const name = sample || file.name;
+  liveShell(name, {sample, file});
+  const t0 = performance.now(); const tick = setInterval(() => { const t = $("#timer"); if (t) t.textContent = ((performance.now() - t0) / 1000).toFixed(1) + " s"; }, 100);
+  const fd = new FormData(); if (sample) fd.append("sample", sample); else fd.append("file", file); fd.append("delay", delay);
+  let result = null;
+  try {
+    const resp = await fetch("/api/run", {method: "POST", body: fd});
+    const reader = resp.body.getReader(), dec = new TextDecoder(); let buf = "";
+    while (true) {
+      const {done, value} = await reader.read(); if (done) break;
+      buf += dec.decode(value, {stream: true}); let nl;
+      while ((nl = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, nl); buf = buf.slice(nl + 1); if (!line.trim()) continue;
+        const ev = JSON.parse(line);
+        if (ev.type === "running") {
+          const i = ev.data.idx, st = $("#st" + i);
+          st.classList.add("active"); $("#sum" + i).innerHTML = `Working…<div class="shimmer"></div>`;
+          st.scrollIntoView({block: "nearest", behavior: "smooth"});
+        } else if (ev.type === "stage") {
+          const s = ev.data, st = $("#st" + s.idx);
+          st.classList.remove("active"); st.classList.add("done", s.status);
+          st.querySelector(".node").textContent = ICON[s.status];
+          $("#sum" + s.idx).textContent = s.summary; $("#ms" + s.idx).textContent = s.ms + " ms";
+          const det = $("#det" + s.idx); det.innerHTML = `<div class="det">${stageDetail(s)}</div>`; animateDetail(det);
+          if (s.idx === 1) $("#scan")?.classList.remove("on");
+        } else if (ev.type === "done") {
+          result = ev.data;
+        }
+      }
+    }
+  } catch (e) { toast("Run failed: " + e.message); }
+  clearInterval(tick); $("#scan")?.classList.remove("on");
+  if (result) {
+    $("#runState").className = "pill " + result.decision; $("#runState").textContent = LABEL[result.decision];
+    $("#result").innerHTML = decisionHTML(result);
+    setTimeout(() => $("#result").scrollIntoView({behavior: "smooth", block: "nearest"}), 200);
+  }
+  RUNNING = false; $("#demoBtn").disabled = false;
+  return result;
+}
+
+/* ---------------- demo + reset ---------------- */
+$("#demoBtn").onclick = async () => {
+  if (RUNNING) return;
+  await fetch("/api/reset", {method: "POST"});
+  const q = $("#queue"); q.style.display = "flex";
+  q.innerHTML = SAMPLES.map(s => `<span class="q" id="q-${s.name.slice(0, 2)}">${s.name.slice(0, 2)} · ${esc(s.title)}</span>`).join("");
+  for (const s of SAMPLES) {
+    const chip = $("#q-" + s.name.slice(0, 2)); chip.classList.add("run");
+    const r = await startRun({sample: s.name}, 160);
+    chip.classList.remove("run"); if (r) chip.classList.add(r.decision);
+    await sleep(900);
+  }
+  toast("Demo complete · open the Dashboard for totals");
+};
+$("#resetBtn").onclick = async () => { await fetch("/api/reset", {method: "POST"}); $("#queue").style.display = "none"; toast("History and PO balances reset"); };
+
+/* ---------------- dashboard ---------------- */
+async function loadDash() {
+  RUNS = await (await fetch("/api/runs")).json();
+  const n = RUNS.length, c = {APPROVE: 0, HOLD: 0, REJECT: 0}; let val = 0, ms = 0;
+  RUNS.forEach(r => { c[r.decision]++; ms += r.duration_ms || 0; if (r.decision === "APPROVE") val += +r.total || 0; });
+  const K = [["k1", "Invoices processed", n, n ? `avg ${(ms / n / 1000).toFixed(1)} s each` : "—"], ["k2", "Approved", c.APPROVE, n ? `${Math.round(c.APPROVE / n * 100)}% straight-through` : "—"],
+    ["k3", "On hold", c.HOLD, "awaiting a reviewer"], ["k4", "Rejected", c.REJECT, "stopped before payment"], ["k5", "Approved value", val, "incl. GST"]];
+  $("#kpis").innerHTML = K.map(([cls, k, v, s], i) => `<div class="card kpi ${cls}" style="animation:rise .4s ${i * 60}ms both"><div class="k">${k}</div><div class="v" data-v="${v}" data-money="${cls === "k5"}">0</div><div class="s">${s}</div></div>`).join("");
+  $$("#kpis .v").forEach(el => countUp(el, +el.dataset.v, el.dataset.money === "true" ? v => inr(Math.round(v)) : v => Math.round(v)));
+  // donut
+  const R = 54, L = 2 * Math.PI * R; let off = 0;
+  const seg = [["APPROVE", "#10B981"], ["HOLD", "#F59E0B"], ["REJECT", "#EF4444"]];
+  const arcs = seg.map(([k, col]) => { const f = n ? c[k] / n : 0; const a = `<circle r="${R}" cx="70" cy="70" fill="none" stroke="${col}" stroke-width="18" stroke-dasharray="0 ${L}" data-d="${f * L} ${L}" stroke-dashoffset="${-off}" transform="rotate(-90 70 70)" stroke-linecap="butt"/>`; off += f * L; return a; }).join("");
+  $("#donut").innerHTML = `<div class="donut"><svg width="140" height="140"><circle r="${R}" cx="70" cy="70" fill="none" stroke="#EEF1F7" stroke-width="18"/>${arcs}
+    <text x="70" y="66" text-anchor="middle" font-weight="800" font-size="24" fill="#0B1220">${n}</text><text x="70" y="86" text-anchor="middle" font-size="11" fill="#64748B">invoices</text></svg>
+    <div class="legend">${seg.map(([k, col]) => `<div><i style="background:${col}"></i>${LABEL[k]}<b style="margin-left:auto;padding-left:16px">${c[k]}</b></div>`).join("")}</div></div>`;
+  setTimeout(() => $$("#donut circle[data-d]").forEach(el => el.setAttribute("stroke-dasharray", el.dataset.d)), 60);
+  renderRows();
+}
+function renderRows() {
+  const q = $("#q").value.toLowerCase();
+  const rows = RUNS.filter(r => (FILTER === "ALL" || r.decision === FILTER) && (!q || `${r.vendor_name} ${r.invoice_number}`.toLowerCase().includes(q)));
+  $("#rows").innerHTML = rows.length ? rows.map((r, i) => `<tr data-id="${r.id}" style="animation-delay:${i * 30}ms">
+    <td class="mono" style="color:var(--mute)">${r.id}</td><td><b style="font-weight:600">${esc(r.vendor_name || "—")}</b><div style="font-size:12px;color:var(--mute)">${esc(r.filename)}</div></td>
+    <td class="mono">${esc(r.invoice_number || "—")}</td><td class="mono">${esc(r.po_number || "—")}</td><td style="text-align:right;font-variant-numeric:tabular-nums">${inr(r.total)}</td>
+    <td><span class="pill ${r.decision}">${LABEL[r.decision]}</span></td><td class="reasoncell">${esc((r.reasons[0] || ["", ""])[1])}</td></tr>`).join("")
+    : `<tr style="opacity:1"><td colspan="7" style="text-align:center;color:var(--mute);padding:40px">No invoices yet. Run one from Process invoice.</td></tr>`;
+  $$("#rows tr[data-id]").forEach(tr => tr.onclick = () => openRun(+tr.dataset.id));
+}
+$("#q").oninput = renderRows;
+$$("#seg button").forEach(b => b.onclick = () => { $$("#seg button").forEach(x => x.classList.toggle("on", x === b)); FILTER = b.dataset.f; renderRows(); });
+$("#refreshBtn").onclick = loadDash;
+
+async function openRun(id) {
+  const d = await (await fetch("/api/runs/" + id)).json();
+  $("#drawerIn").innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+      <div><div style="color:var(--mute);font-size:12px">Run #${id}</div><div style="font-weight:800;font-size:18px">${esc(d.filename)}</div></div>
+      <button class="btn" onclick="closeDrawer()">Close ✕</button></div>
+    ${decisionHTML(d.result, true)}
+    <div class="card" style="margin-top:16px"><div class="hd"><h3>Audit trail</h3></div><div class="bd steps">${d.stages.map(s => `
+      <div class="step done ${s.status}"><div class="bar"></div><div class="node">${ICON[s.status]}</div>
+      <div class="row"><span class="nm">${esc(s.name)}</span><span class="ms">${s.ms} ms</span></div><div class="sum">${esc(s.summary)}</div>
+      <div class="det">${stageDetail(s)}</div></div>`).join("")}</div></div>`;
+  $("#drawer").classList.add("on"); $("#scrim").classList.add("on");
+  animateDetail($("#drawerIn"));
+}
+function closeDrawer() { $("#drawer").classList.remove("on"); $("#scrim").classList.remove("on"); }
+$("#scrim").onclick = closeDrawer; document.addEventListener("keydown", e => e.key === "Escape" && closeDrawer());
+
+/* ---------------- data ---------------- */
+async function loadData() {
+  const d = await (await fetch("/api/master")).json();
+  $("#poRows").innerHTML = d.pos.map((p, i) => { const used = p.amount - p.remaining, pct = Math.max(0, Math.min(100, used / p.amount * 100));
+    return `<tr style="animation-delay:${i * 40}ms;cursor:default"><td class="mono"><b>${esc(p.po_number)}</b></td><td>${esc(p.vendor_id)}</td><td style="text-align:right">${inr(p.amount)}</td>
+      <td style="text-align:right">${inr(used)}</td><td style="text-align:right"><b>${inr(p.remaining)}</b></td>
+      <td><div style="display:flex;align-items:center;gap:8px"><div class="poBar"><i data-w="${pct}"></i></div><span style="font-size:12px;color:var(--mute)">${Math.round(pct)}%</span></div></td>
+      <td><span class="pill ${pct >= 100 ? "fail" : pct > 0 ? "warn" : "pass"}">${pct >= 100 ? "Fully billed" : pct > 0 ? "Partly billed" : "Open"}</span></td></tr>`; }).join("");
+  $("#vRows").innerHTML = d.vendors.map((v, i) => `<tr style="animation-delay:${i * 40}ms;cursor:default"><td class="mono">${esc(v.vendor_id)}</td><td><b style="font-weight:600">${esc(v.name)}</b></td><td class="mono">${esc(v.gstin)}</td>
+    <td><span class="pill ${v.approved === "yes" ? "pass" : "fail"}">${v.approved === "yes" ? "Approved" : "Not approved"}</span></td></tr>`).join("");
+  setTimeout(() => $$("#poRows [data-w]").forEach(el => el.style.width = el.dataset.w + "%"), 80);
+}
+
+/* ---------------- policy ---------------- */
+function renderPolicy() {
+  const p = META.policy || {}, pc = x => Math.round(x * 100) + "%";
+  const R = [["pass", "✓", "Approve", `Invoice subtotal is within the remaining PO balance, or no more than ${pc(p.auto)} over it.`],
+    ["warn", "!", "Hold for buyer", `Between ${pc(p.auto)} and ${pc(p.hold)} over the PO balance. A buyer approves the difference.`],
+    ["fail", "✕", "Reject: over-billing", `More than ${pc(p.hold)} over, or the PO is already fully billed.`],
+    ["fail", "✕", "Reject: vendor", "Vendor is unknown, not approved by procurement, or the PO belongs to another vendor."],
+    ["fail", "✕", "Reject: duplicate", "Same invoice number already paid, even if formatted differently (INV-1001 = inv 1001)."],
+    ["warn", "!", "Hold: unreadable", `A required field is missing or extracted with confidence below ${pc(p.conf)}. Never guess.`],
+    ["warn", "!", "Hold: arithmetic", "Line items don't add up to the subtotal, or subtotal + GST ≠ total."],
+    ["warn", "!", "Hold: suspected duplicate", `Same vendor and same total within ${p.dup_days} days.`]];
+  $("#policy").innerHTML = R.map(([s, ic, t, d], i) => `<div class="card pol" style="animation:rise .4s ${i * 50}ms both"><div class="ic pill ${s}" style="border-radius:10px;font-size:16px">${ic}</div><div><b>${t}</b><div style="color:var(--ink2);margin-top:4px">${d}</div></div></div>`).join("")
+    + `<div class="card pol" style="grid-column:1/-1;background:linear-gradient(135deg,#EEF2FF,#F5F3FF);border-color:#C7D2FE"><div class="ic" style="background:#4F46E5;color:#fff">AI</div><div><b>Where AI is used, and where it isn't</b><div style="color:var(--ink2);margin-top:4px">AI (or the rule-based parser) only reads the invoice and reports a confidence for each field. Every payment decision is made by the rules above, in plain code, so the same invoice always gets the same answer and every answer can be explained to finance and auditors.</div></div></div>`;
+}
+
+init();
+</script>
+</body>
+</html>

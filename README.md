@@ -1,8 +1,4 @@
-<<<<<<< HEAD
-# Invoice → (Zamp ASA Case Study PS1)
-=======
-# Invoice →(Zamp ASA Case Study, PS1)
->>>>>>> ceb8b40 (Fix stage titles in dark mode)
+# Invoice → Decision (Zamp ASA Case Study, PS-1)
 
 An invoice PDF goes in. A clear **APPROVE / HOLD / REJECT** decision comes out, with the reasons and the next action, and every stage is visible as it runs.
 
@@ -10,12 +6,13 @@ An invoice PDF goes in. A clear **APPROVE / HOLD / REJECT** decision comes out, 
 
 ## Run it
 ```bash
-pip install -r requirements.txt          # plus system packages: tesseract-ocr, poppler-utils
-python scripts/make_invoices.py          # (re)creates the 11 test invoices in samples/
-streamlit run ui.py                      # live run view + dashboard
-python run_cli.py --reset samples/*.pdf  # same pipeline in the terminal
+pip install -r requirements.txt     # plus system packages: tesseract-ocr, poppler-utils (only needed for scanned PDFs + previews)
+uvicorn server:app --reload         # open http://localhost:8000
+python run_cli.py --reset samples/*.pdf   # same pipeline in the terminal
 ```
-Optional LLM extraction: `export OPENAI_API_KEY=...` (and `LLM_MODEL`, `OPENAI_BASE_URL` for any OpenAI-compatible API). Without a key it uses the rule-based parser. With a key, both run and **cross-check each other**. If they disagree on a money field, confidence drops and the invoice goes to a human.
+The web app has: drag-and-drop upload, a rendered preview of the invoice, a live animated 6-stage pipeline (fields fill in with confidence bars, checks tick off one by one), a decision card with reasons and a draft vendor note, **Run full demo** (all 11 scenarios in sequence), a dashboard (KPIs, decision mix, searchable history, a full audit-trail drawer for each run), live PO balances, and the decision policy page.
+
+Optional LLM extraction: `OPENAI_API_KEY=...` (plus `LLM_MODEL`, `OPENAI_BASE_URL` for any OpenAI-compatible API). Without a key it uses the rule-based parser. With a key, both run and **cross-check each other**. If they disagree on a money field, confidence drops and the invoice goes to a human.
 
 ## The pipeline
 1. **Ingest:** file check and fingerprint
@@ -59,4 +56,7 @@ Optional LLM extraction: `export OPENAI_API_KEY=...` (and `LLM_MODEL`, `OPENAI_B
 Email inbox intake, a reviewer queue with one-click approve/override (and learning from overrides), multi-currency, 3-way match with goods receipts, ERP integration (Tally/SAP).
 
 ## Deploy (free)
-Push to GitHub, then go to **Streamlit Community Cloud** and choose `ui.py`. `packages.txt` installs Tesseract and Poppler. Add `OPENAI_API_KEY` under Secrets if you want LLM extraction.
+The repo has a `Dockerfile` (it installs Tesseract and Poppler).
+- **Render:** New, then Web Service, then connect the GitHub repo. Render detects the Dockerfile. Pick the Free instance and deploy.
+- **Hugging Face Spaces:** New Space, choose the Docker SDK, push this repo, and set `app_port: 8000` in the Space README.
+Add `OPENAI_API_KEY` as an environment variable or secret if you want LLM extraction.

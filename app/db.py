@@ -34,13 +34,13 @@ def save_run(filename, result, stages, duration_ms):
             "INSERT INTO runs (created_at, filename, decision, vendor_id, vendor_name, invoice_number, invoice_key,"
             " invoice_date, po_number, subtotal, total, reasons, result, duration_ms) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (datetime.now().isoformat(timespec="seconds"), filename, result["decision"],
-             (m.get("vendor") or {}).get("vendor_id"), f.get("vendor_name"), f.get("invoice_number"),
+             (m.get("vendor") or {}).get("vendor_id"), (m.get("vendor") or {}).get("name") or f.get("vendor_name"), f.get("invoice_number"),
              m.get("invoice_key"), f.get("invoice_date"), (m.get("po") or {}).get("po_number"),
-             f.get("subtotal"), f.get("total"), json.dumps(result["reasons"]), json.dumps(result, default=str), duration_ms))
+             f.get("subtotal"), f.get("total"), json.dumps(result["reasons"]), json.dumps(result, default=lambda o: o.item() if hasattr(o, "item") else str(o)), duration_ms))
         rid = cur.lastrowid
         for s in stages:
             c.execute("INSERT INTO stages VALUES (?,?,?,?,?,?,?)",
-                      (rid, s["idx"], s["name"], s["status"], s["summary"], json.dumps(s["detail"], default=str), s["ms"]))
+                      (rid, s["idx"], s["name"], s["status"], s["summary"], json.dumps(s["detail"], default=lambda o: o.item() if hasattr(o, "item") else str(o)), s["ms"]))
     return rid
 
 

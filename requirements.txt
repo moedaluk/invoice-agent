@@ -1,4 +1,6 @@
-streamlit>=1.40
+fastapi>=0.110
+uvicorn[standard]>=0.27
+python-multipart>=0.0.9
 pdfplumber>=0.11
 pytesseract>=0.3.10
 pdf2image>=1.17
