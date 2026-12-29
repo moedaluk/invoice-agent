@@ -1,4 +1,4 @@
-# Invoice → Decision (Zamp ASA Case Study, PS-1)
+# Invoice → (Zamp ASA Case Study PS1)
 
 An invoice PDF goes in. A clear **APPROVE / HOLD / REJECT** decision comes out, with the reasons and the next action, and every stage is visible as it runs.
 
