@@ -1,4 +1,8 @@
+<<<<<<< HEAD
 # Invoice → (Zamp ASA Case Study PS1)
+=======
+# Invoice →(Zamp ASA Case Study, PS1)
+>>>>>>> ceb8b40 (Fix stage titles in dark mode)
 
 An invoice PDF goes in. A clear **APPROVE / HOLD / REJECT** decision comes out, with the reasons and the next action, and every stage is visible as it runs.
 

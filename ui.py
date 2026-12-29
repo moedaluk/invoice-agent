@@ -27,7 +27,7 @@ DEC_STYLE = {"APPROVE": ("#dcfce7", "#166534", "✅ APPROVED"), "HOLD": ("#fef3c
 
 st.markdown("""<style>
 .stage{border-radius:10px;padding:10px 12px;border:2px solid;min-height:118px;background:#fff}
-.stage h4{margin:0 0 4px 0;font-size:0.95rem}.stage p{margin:0;font-size:0.8rem;color:#374151}
+.stage h4{margin:0 0 4px 0;font-size:0.95rem;color:#111827}.stage p{margin:0;font-size:0.8rem;color:#374151}
 .badge{font-weight:700}.dec{border-radius:12px;padding:16px 20px;margin:8px 0}
 </style>""", unsafe_allow_html=True)
 
