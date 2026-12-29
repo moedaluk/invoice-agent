@@ -63,7 +63,7 @@ main{padding:26px 32px 60px;min-width:0}
 .sample.on{border-color:var(--brand);background:var(--brandSoft)}
 .sample .num{width:30px;height:30px;border-radius:9px;background:#F1F5F9;display:grid;place-items:center;font-weight:700;color:var(--ink2);font-size:12px;flex:none}
 .sample .t{font-weight:600;font-size:13.5px} .sample .d{color:var(--mute);font-size:12px;margin-top:1px}
-.sample .ex{margin-left:auto}
+.sample .ex{margin-left:auto;flex:none;text-align:right}
 .pill{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700;letter-spacing:.01em;white-space:nowrap}
 .pill.APPROVE,.pill.pass{background:var(--okSoft);color:var(--okInk)} .pill.HOLD,.pill.warn{background:var(--warnSoft);color:var(--warnInk)}
 .pill.REJECT,.pill.fail{background:var(--badSoft);color:var(--badInk)} .pill.NOTE,.pill.info{background:var(--brandSoft);color:#3730A3}
@@ -320,9 +320,29 @@ async function init() {
     <button class="sample" data-n="${esc(s.name)}" style="animation:in .35s ${i * 40}ms forwards;opacity:0">
       <div class="num">${s.name.slice(0, 2)}</div>
       <div><div class="t">${esc(s.title)}</div><div class="d">${esc(s.desc)}</div></div>
-      <span class="ex pill ${s.expected}">${LABEL[s.expected] || ""}</span></button>`).join("");
+      <span class="ex" id="ex-${s.name.slice(0, 2)}">${expectTag(s)}</span></button>`).join("");
+  await markResults();
   $$(".sample").forEach(b => b.onclick = () => { if (!RUNNING) startRun({sample: b.dataset.n}); });
   const h = location.hash.slice(1); if (["dash", "data", "policy"].includes(h)) go(h);
+}
+
+/* ---------------- scenario result tags ---------------- */
+// Grey tag = what the scenario is designed to show. Coloured tag = what actually happened in this session.
+function expectTag(s) { return `<span class="pill mute" title="Designed outcome">Expect: ${LABEL[s.expected] || "—"}</span>`; }
+function setResult(name, decision) {
+  const s = SAMPLES.find(x => x.name === name), el = document.getElementById("ex-" + name.slice(0, 2));
+  if (!s || !el) return;
+  if (!decision) { el.innerHTML = expectTag(s); el.title = ""; return; }
+  const differs = s.expected && decision !== s.expected;
+  el.innerHTML = `<span class="pill ${decision}">${LABEL[decision]}</span>` +
+    (differs ? `<div style="font-size:10.5px;color:var(--mute);text-align:right;margin-top:3px">expected ${LABEL[s.expected].toLowerCase()}</div>` : "");
+  el.title = differs ? "Different from the designed outcome, usually because the order changed (e.g. 05 needs 01 run first)." : "";
+}
+async function markResults() {
+  const runs = await (await fetch("/api/runs")).json();   // newest first
+  SAMPLES.forEach(s => setResult(s.name, null));
+  const seen = new Set();
+  runs.forEach(r => { if (!seen.has(r.filename)) { seen.add(r.filename); setResult(r.filename, r.decision); } });
 }
 
 /* ---------------- upload ---------------- */
@@ -442,6 +462,7 @@ async function startRun({sample, file}, delay = 450) {
   if (result) {
     $("#runState").className = "pill " + result.decision; $("#runState").textContent = LABEL[result.decision];
     $("#result").innerHTML = decisionHTML(result);
+    if (sample) setResult(sample, result.decision);
     setTimeout(() => $("#result").scrollIntoView({behavior: "smooth", block: "nearest"}), 200);
   }
   RUNNING = false; $("#demoBtn").disabled = false;
@@ -451,7 +472,7 @@ async function startRun({sample, file}, delay = 450) {
 /* ---------------- demo + reset ---------------- */
 $("#demoBtn").onclick = async () => {
   if (RUNNING) return;
-  await fetch("/api/reset", {method: "POST"});
+  await fetch("/api/reset", {method: "POST"}); await markResults();
   const q = $("#queue"); q.style.display = "flex";
   q.innerHTML = SAMPLES.map(s => `<span class="q" id="q-${s.name.slice(0, 2)}">${s.name.slice(0, 2)} · ${esc(s.title)}</span>`).join("");
   for (const s of SAMPLES) {
@@ -462,7 +483,7 @@ $("#demoBtn").onclick = async () => {
   }
   toast("Demo complete · open the Dashboard for totals");
 };
-$("#resetBtn").onclick = async () => { await fetch("/api/reset", {method: "POST"}); $("#queue").style.display = "none"; toast("History and PO balances reset"); };
+$("#resetBtn").onclick = async () => { await fetch("/api/reset", {method: "POST"}); $("#queue").style.display = "none"; await markResults(); toast("History and PO balances reset"); };
 
 /* ---------------- dashboard ---------------- */
 async function loadDash() {

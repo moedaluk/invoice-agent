@@ -23,9 +23,9 @@ SAMPLES_DIR = C.ROOT / "samples"
 SAMPLE_INFO = {
     "01_happy_acme.pdf": ("Clean invoice", "Exact PO match, all checks pass", "APPROVE"),
     "02_split_part1_bluewave.pdf": ("Split billing 1/2", "₹60k against a ₹1L PO", "APPROVE"),
-    "03_split_part2_bluewave.pdf": ("Split billing 2/2", "₹40k uses the rest of the PO", "APPROVE"),
-    "04_split_overbill_bluewave.pdf": ("Over-billing", "Third bill on a fully used PO", "REJECT"),
-    "05_duplicate_acme.pdf": ("Hidden duplicate", "'inv 1001' resent as a new invoice", "REJECT"),
+    "03_split_part2_bluewave.pdf": ("Split billing 2/2", "₹40k uses the rest of the PO · run 02 first", "APPROVE"),
+    "04_split_overbill_bluewave.pdf": ("Over-billing", "Third bill on a used-up PO · run 02, 03 first", "REJECT"),
+    "05_duplicate_acme.pdf": ("Hidden duplicate", "'inv 1001' resent · run 01 first", "REJECT"),
     "06_missing_po_nimbus.pdf": ("Missing PO", "PO inferred from vendor and amount", "APPROVE"),
     "07_over_tolerance_orion.pdf": ("Over tolerance", "6% above PO balance", "HOLD"),
     "08_unapproved_vendor_shadow.pdf": ("Unapproved vendor", "Vendor not cleared by procurement", "REJECT"),
